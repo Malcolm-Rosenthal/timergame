@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timing Task</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #f5f0e8;
+    --surface: #ede8de;
+    --border: #d4ccbc;
+    --text: #1a1714;
+    --dim: #8a8070;
+    --accent: #c0392b;
+    --accent-light: rgba(192,57,43,0.1);
+    --green: #27ae60;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; gap: 2rem; }
+
+  /* ── Typography ── */
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  p {
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--dim);
+    text-align: center;
+    max-width: 400px;
+  }
+
+  /* ── Countdown display ── */
+  .countdown-wrap {
+    position: relative;
+    width: 240px;
+    height: 240px;
+  }
+
+  .countdown-ring {
+    transform: rotate(-90deg);
+    position: absolute;
+    inset: 0;
+  }
+
+  .ring-track {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 6;
+  }
+
+  .ring-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 660;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.05s linear;
+  }
+
+  .ring-fill.go { stroke: var(--green); }
+
+  .countdown-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .countdown-big {
+    font-family: 'DM Mono', monospace;
+    font-size: 4rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.2s;
+  }
+
+  .countdown-big.go { color: var(--green); }
+
+  .countdown-ms {
+    font-family: 'DM Mono', monospace;
+    font-size: 1rem;
+    color: var(--dim);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Button ── */
+  .btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 1rem 3rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: all 0.15s;
+    box-shadow: 0 4px 12px rgba(192,57,43,0.25);
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(192,57,43,0.35); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    padding: 0.75rem 2rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: all 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--text); }
+
+  /* ── Attempt dots ── */
+  .attempt-dots {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+  .dot.done { background: var(--accent); }
+  .dot.current { background: var(--accent); opacity: 0.4; transform: scale(1.3); }
+
+  /* ── Result display ── */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    width: 100%;
+    text-align: center;
+  }
+
+  .result-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 3rem;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1;
+    margin: 0.5rem 0;
+  }
+
+  .result-unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ── Progress bar (Group 2) ── */
+  .progress-section {
+    width: 100%;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  .progress-countdown {
+    font-family: 'DM Mono', monospace;
+    font-size: 2.5rem;
+    font-weight: 500;
+    color: var(--text);
+    text-align: center;
+    margin-bottom: 0.75rem;
+    transition: font-size 0.1s ease-out;
+    line-height: 1;
+  }
+
+  .progress-ms-label {
+    font-size: 1rem;
+    color: var(--dim);
+    margin-left: 2px;
+  }
+
+  .progress-track {
+    height: 20px;
+    background: var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    border-radius: 10px;
+    width: 0%;
+    position: relative;
+  }
+
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: white;
+    opacity: 0.7;
+    border-radius: 0 10px 10px 0;
+  }
+
+  .progress-caption {
+    font-size: 0.85rem;
+    color: var(--dim);
+    margin-top: 0.75rem;
+    font-style: italic;
+    text-align: center;
+  }
+
+  .progress-caption strong { color: var(--text); font-style: normal; }
+
+  /* ── Attempt list ── */
+  .attempts-list {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .attempt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+  }
+
+  .attempt-row .attempt-label { color: var(--dim); }
+  .attempt-row .attempt-val   { color: var(--text); font-weight: 500; }
+  .attempt-row.best { border-color: var(--green); background: rgba(39,174,96,0.05); }
+  .attempt-row.best .attempt-val { color: var(--green); }
+
+  /* ── Feedback flash ── */
+  .flash {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 500;
+    min-height: 1.5rem;
+    text-align: center;
+    transition: opacity 0.3s;
+  }
+  .flash.early { color: var(--accent); }
+  .flash.late  { color: #2980b9; }
+  .flash.perfect { color: var(--green); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- INTRO -->
+  <div class="screen active" id="screen-intro">
+    <div class="eyebrow">Timing Task</div>
+    <h1>Stop the clock<br>at zero</h1>
+    <p>Watch the countdown from 10 to 0. Press the button at the exact moment it hits zero. You get 3 attempts — we'll keep your best.</p>
+    <button class="btn" onclick="startTask()">Begin</button>
+  </div>
+
+  <!-- TASK -->
+  <div class="screen" id="screen-task">
+    <div class="eyebrow" id="attempt-label">Attempt 1 of 3</div>
+
+    <div class="countdown-wrap">
+      <svg class="countdown-ring" width="240" height="240" viewBox="0 0 240 240">
+        <circle class="ring-track" cx="120" cy="120" r="105"/>
+        <circle class="ring-fill" id="ring-fill" cx="120" cy="120" r="105"/>
+      </svg>
+      <div class="countdown-inner">
+        <div class="countdown-big" id="countdown-big">10</div>
+        <div class="countdown-ms"  id="countdown-ms">.000</div>
+      </div>
+    </div>
+
+    <div class="attempt-dots">
+      <div class="dot current" id="dot-0"></div>
+      <div class="dot"         id="dot-1"></div>
+      <div class="dot"         id="dot-2"></div>
+    </div>
+
+    <div class="flash" id="flash"></div>
+
+    <button class="btn" id="stop-btn" onclick="handleStop()" disabled>
+      Stop
+    </button>
+
+    <p style="font-size:0.85rem">Press Stop when the timer reaches zero</p>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="screen" id="screen-results">
+    <div class="eyebrow">Your result</div>
+    <h1>Best attempt</h1>
+
+    <div class="result-card">
+      <div class="result-unit">milliseconds off target</div>
+      <div class="result-number" id="result-number">—</div>
+
+      <!-- Group 2 only -->
+      <div class="progress-section" id="progress-section" style="display:none">
+        <div class="progress-countdown" id="progress-countdown">1000<span class="progress-ms-label">ms</span></div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-caption" id="progress-caption"></div>
+      </div>
+
+      <div class="attempts-list" id="attempts-list" style="margin-top:1.5rem"></div>
+    </div>
+
+    <p>Not satisfied? You can try 3 more times.</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;justify-content:center">
+      <button class="btn"           onclick="startRound(true)">Try again</button>
+      <button class="btn-secondary" onclick="finish()">I'm done</button>
+    </div>
+  </div>
+
+  <!-- COMPLETE -->
+  <div class="screen" id="screen-complete">
+    <div class="eyebrow">All done</div>
+    <h1>Thanks!</h1>
+    <p>Your results have been recorded. The survey will continue shortly.</p>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// CONFIG
+// ─────────────────────────────────────────────
+const COUNTDOWN_MS   = 10000;   // 10 seconds
+const CIRCUMFERENCE  = 2 * Math.PI * 105; // ~660
+const MAX_GOOD_MS    = 800;     // treat 0–800ms as "near miss" zone for bar scaling
+const treatment      = Math.random() < 0.5 ? 'near_miss' : 'control';
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let attempts       = [];   // ms off target per attempt
+let currentAttempt = 0;
+let startTime      = null;
+let rafId          = null;
+let taskStarted    = false;
+let didRetry       = false;
+let round          = 1;    // 1 = first 3, 2 = retry 3
+
+// ─────────────────────────────────────────────
+// SCREENS
+// ─────────────────────────────────────────────
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─────────────────────────────────────────────
+// TASK
+// ─────────────────────────────────────────────
+function startTask() {
+  attempts = [];
+  currentAttempt = 0;
+  show('screen-task');
+  startAttempt();
+}
+
+function startRound(isRetry) {
+  if (isRetry) didRetry = true;
+  attempts = [];          // replace earlier attempts entirely
+  currentAttempt = 0;
+  show('screen-task');
+  startAttempt();
+}
+
+function startAttempt() {
+  updateDots();
+  document.getElementById('attempt-label').textContent =
+    `Attempt ${currentAttempt + 1} of 3`;
+  document.getElementById('flash').textContent = '';
+  document.getElementById('flash').className = 'flash';
+  document.getElementById('stop-btn').disabled = true;
+
+  // Brief ready pause
+  document.getElementById('countdown-big').textContent = '10';
+  document.getElementById('countdown-ms').textContent  = '.000';
+  document.getElementById('ring-fill').style.strokeDashoffset = 0;
+  document.getElementById('countdown-big').classList.remove('go');
+  document.getElementById('ring-fill').classList.remove('go');
+
+  setTimeout(() => {
+    document.getElementById('stop-btn').disabled = false;
+    startTime   = performance.now();
+    taskStarted = true;
+    rafId       = requestAnimationFrame(tick);
+  }, 800);
+}
+
+function tick(now) {
+  const elapsed   = now - startTime;
+  const errorMs   = elapsed - COUNTDOWN_MS; // negative = before zero, positive = after
+  const remaining = Math.max(0, COUNTDOWN_MS - elapsed);
+
+  const bigEl = document.getElementById('countdown-big');
+  const msEl  = document.getElementById('countdown-ms');
+  const ring  = document.getElementById('ring-fill');
+
+  if (errorMs < 0) {
+    // Counting down
+    const secs = Math.floor(remaining / 1000);
+    const ms   = remaining % 1000;
+    bigEl.textContent = secs;
+    msEl.textContent  = '.' + String(Math.floor(ms)).padStart(3, '0');
+    bigEl.style.color = '';
+    msEl.style.color  = '';
+
+    // Ring depletes
+    const pct    = remaining / COUNTDOWN_MS;
+    const offset = CIRCUMFERENCE * (1 - pct);
+    ring.style.strokeDashoffset = offset;
+
+    // Go green in last second
+    if (remaining < 1000) {
+      bigEl.classList.add('go');
+      ring.classList.add('go');
+    }
+  } else {
+    // Counting up — past zero
+    const overSecs = Math.floor(errorMs / 1000);
+    const overMs   = errorMs % 1000;
+    bigEl.textContent = '+' + overSecs;
+    msEl.textContent  = '.' + String(Math.floor(overMs)).padStart(3, '0');
+    bigEl.classList.remove('go');
+    ring.classList.remove('go');
+    // Ring goes red
+    ring.style.stroke = '#c0392b';
+    bigEl.style.color = '#c0392b';
+    msEl.style.color  = '#c0392b';
+    // Full ring
+    ring.style.strokeDashoffset = CIRCUMFERENCE;
+
+    // Auto-record after 3 seconds past zero
+    if (errorMs > 3000 && taskStarted) {
+      taskStarted = false;
+      recordResult(errorMs, false);
+      return;
+    }
+  }
+
+  rafId = requestAnimationFrame(tick);
+}
+function handleStop() {
+  if (!taskStarted) return;
+  cancelAnimationFrame(rafId);
+  taskStarted = false;
+
+  const elapsed = performance.now() - startTime;
+  const error   = elapsed - COUNTDOWN_MS; // negative = early, positive = late
+  recordResult(error, false);
+}
+
+function recordResult(errorMs, missed) {
+  const absErr = missed ? 2000 : Math.abs(errorMs);
+  attempts.push({ raw: missed ? 2000 : errorMs, abs: absErr, missed: !!missed });
+
+  // Flash feedback
+  const flash = document.getElementById('flash');
+  if (missed) {
+    flash.textContent = 'Missed!';
+    flash.className = 'flash late';
+  } else if (absErr < 50 && didRetry) {
+    flash.textContent = 'Perfect!';
+    flash.className = 'flash perfect';
+  } else if (absErr < 50) {
+    flash.textContent = 'Very close!';
+    flash.className = 'flash perfect';
+  } else if (errorMs < 0) {
+    flash.textContent = 'Too early';
+    flash.className = 'flash early';
+  } else {
+    flash.textContent = 'Too late';
+    flash.className = 'flash late';
+  }
+
+  currentAttempt++;
+
+  if (currentAttempt < 3) {
+    setTimeout(() => startAttempt(), 1200);
+  } else {
+    setTimeout(() => showResults(), 1200);
+  }
+}
+
+// ─────────────────────────────────────────────
+// RESULTS
+// ─────────────────────────────────────────────
+function showResults() {
+  show('screen-results');
+
+  const bestAbs = Math.min(...attempts.map(a => a.abs));
+  const bestMs  = Math.round(bestAbs);
+
+  document.getElementById('result-number').textContent = bestMs + 'ms';
+
+  // Attempt list
+  const list = document.getElementById('attempts-list');
+  list.innerHTML = '';
+  attempts.forEach((a, i) => {
+    const isBest = Math.round(a.abs) === bestMs;
+    const row = document.createElement('div');
+    row.className = 'attempt-row' + (isBest ? ' best' : '');
+    const dir = a.raw < 0 ? 'early' : 'late';
+    row.innerHTML = `
+      <span class="attempt-label">Attempt ${i+1}${isBest ? ' ★' : ''}</span>
+      <span class="attempt-val">${Math.round(a.abs)}ms ${dir}</span>
+    `;
+    list.appendChild(row);
+  });
+
+  // Group 2: animated progress bar
+  if (treatment === 'near_miss') {
+    document.getElementById('progress-section').style.display = 'block';
+
+    // Target fill pct: 0ms=97%, scale so even ~800ms looks ~75%
+    const targetPct = Math.max(60, Math.min(97, 97 - (bestMs / MAX_GOOD_MS) * 37));
+
+    const caption = document.getElementById('progress-caption');
+    if (bestMs < 100) {
+      caption.innerHTML = `<strong>Extraordinary.</strong> You were only ${bestMs}ms from perfect.`;
+    } else if (bestMs < 300) {
+      caption.innerHTML = `<strong>So close.</strong> Just ${bestMs}ms separated you from perfect timing.`;
+    } else {
+      caption.innerHTML = `<strong>Nearly there.</strong> Only ${bestMs}ms away from a perfect stop.`;
+    }
+
+    // Animate countdown from 1000 down to bestMs, decelerating as it closes in
+    const ANIM_DURATION = 2200; // ms
+    const startVal = 1000;
+    const endVal   = bestMs;
+    let startTime  = null;
+
+    function animateBar(ts) {
+      if (!startTime) startTime = ts;
+      const elapsed = ts - startTime;
+      const rawT    = Math.min(1, elapsed / ANIM_DURATION);
+
+      // Ease-out expo: fast start, dramatic slowdown near the end
+      const eased = rawT === 1 ? 1 : 1 - Math.pow(2, -10 * rawT);
+
+      const currentVal = Math.round(startVal - (startVal - endVal) * eased);
+      const currentPct = Math.max(0, Math.min(97, 97 - (currentVal / MAX_GOOD_MS) * 37));
+
+      // Update countdown number
+      const countEl = document.getElementById('progress-countdown');
+      countEl.innerHTML = currentVal + '<span class="progress-ms-label">ms</span>';
+
+      // Scale font up slightly as it slows (closer to target)
+      const scale = 2.5 + (1 - rawT) * 0.5; // 3rem at start, 2.5rem at end... reversed
+      const fontSize = 2.5 + eased * 0.8;
+      countEl.style.fontSize = fontSize + 'rem';
+
+      // Color shifts green as it approaches
+      const r = Math.round(180 - eased * 153);
+      const g = Math.round(128 + eased * 46);
+      const b = Math.round(0);
+      countEl.style.color = "rgb(" + r + "," + g + "," + b + ")";
+
+      // Update bar
+      document.getElementById('progress-fill').style.width = currentPct + '%';
+
+      if (rawT < 1) {
+        requestAnimationFrame(animateBar);
+      } else {
+        // Snap to final values
+        countEl.innerHTML = endVal + '<span class="progress-ms-label">ms</span>';
+        countEl.style.color = '#27ae60';
+        document.getElementById('progress-fill').style.width = targetPct + '%';
+      }
+    }
+
+    setTimeout(() => requestAnimationFrame(animateBar), 400);
+  }
+}
+
+// ─────────────────────────────────────────────
+// FINISH
+// ─────────────────────────────────────────────
+function finish() {
+  show('screen-complete');
+
+  const bestAbs = Math.min(...attempts.map(a => a.abs));
+
+  const results = {
+    source:      'timing_task',
+    treatment,
+    bestMs:      Math.round(bestAbs),
+    attempts:    attempts.map((a,i) => ({
+      attempt: i+1,
+      absMs:   Math.round(a.abs),
+      direction: a.raw < 0 ? 'early' : 'late'
+    })),
+    didRetry,
+    totalAttempts: attempts.length
+  };
+
+  try {
+    window.parent.postMessage(results, '*');
+  } catch(e) {
+    console.log('TIMING TASK RESULTS:', JSON.stringify(results, null, 2));
+  }
+
+  setTimeout(() => {
+    try { window.parent.document.querySelector('.navigator-next').click(); } catch(e) {}
+  }, 2000);
+}
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+function updateDots() {
+  for (let i = 0; i < 3; i++) {
+    const dot = document.getElementById('dot-' + i);
+    dot.className = 'dot';
+    if (i < currentAttempt)      dot.classList.add('done');
+    else if (i === currentAttempt) dot.classList.add('current');
+  }
+}
+</script>
+</body>
+</html>
